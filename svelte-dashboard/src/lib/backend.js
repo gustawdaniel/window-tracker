@@ -69,23 +69,10 @@ export async function getAggregatedStats(range = 'today') {
 
 		const activeCond = `(mouse_moves > 0 or mouse_clicks > 0 or mouse_scrolls > 0 or keys > 0) and app_class != 'AFK'`;
 
+		// Projekt = nazwa wykryta przez kolektor (repo/katalog). Bez mapowań na sztywno:
+		// nazwy projektów są danymi instalacji, nie kodu.
 		const resolvedProjectExpr = `
 			multiIf(
-				lower(project) IN ('tactile', 'fancy-cat', 'libvaxis-tactile', 'ghostty'), 'tactile',
-				lower(project) IN ('invoice', 'brain', 'dotfiles', 'hajduk', 'well-done', 'net-pocket', 'google-api-key', 'open-cash-manager', 'master-thesis', 'studies'), lower(project),
-				lower(project) = 'open_cash_manager', 'open-cash-manager',
-				lower(project) = 'landing_hajduk', 'hajduk',
-				lower(project) = 'my-arch-i3-config', 'dotfiles',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'invoice') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'ksef') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'podatki') > 0, 'invoice',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'open_cash_manager') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'open-cash-manager') > 0, 'open-cash-manager',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'tactile') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'fancy-cat') > 0, 'tactile',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'hajduk') > 0, 'hajduk',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'aqmmbs') > 0, 'studies/aqmmbs',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'spns') > 0, 'studies/spns',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'fpga') > 0, 'studies/fpga',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'materiałów kursu') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'usos') > 0, 'studies',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'tpc-reco') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'tpcreco') > 0, 'master-thesis',
-				positionCaseInsensitive(concat(entity, ' ', window_title), 'brain') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'noctalia') > 0 OR positionCaseInsensitive(concat(entity, ' ', window_title), 'signoz') > 0, 'brain',
 				lower(project) NOT IN ('', 'home', 'terminal', 'system', 'other', 'unknown', 'desktop', 'pulpit', 'finder', 'zsh', 'fish', 'bash', 'tmux', 'media', 'downloads'), lower(project),
 				''
 			)

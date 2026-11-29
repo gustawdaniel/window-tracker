@@ -1,12 +1,12 @@
 {
   "target": "window-tracker",
   "repo": "gustawdaniel/window-tracker",
-  "monorepo_sha": "4abd2bc383440f23046e7e156dd0cb82701a4f1e",
-  "monorepo_tag": "v2026.11.1",
-  "monorepo_ref": "v2026.11.1",
-  "timestamp": "2026-11-09T16:58:13.007844+00:00",
-  "files_count": 33,
-  "total_size_bytes": 188578,
+  "monorepo_sha": "ec6ed2868ae21807a02cbfa4caf8e3050d6ae2cd",
+  "monorepo_tag": "v2026.11.15",
+  "monorepo_ref": "v2026.11.15",
+  "timestamp": "2026-11-29T09:10:24.483101+00:00",
+  "files_count": 34,
+  "total_size_bytes": 189755,
   "files": [
     {
       "path": "CONTRIBUTING.md",
@@ -105,8 +105,8 @@
     },
     {
       "path": "svelte-dashboard/src/lib/backend.js",
-      "size": 13801,
-      "sha256": "5eac5c4599823b3f55aa7d83f8e72c176857354c51326329760398d128d8c292"
+      "size": 11945,
+      "sha256": "f9b905c958ba23cf445d449f133a2699372931cc6417e6abe50eabf74fa844cf"
     },
     {
       "path": "svelte-dashboard/src/routes/+layout.svelte",
@@ -144,14 +144,19 @@
       "sha256": "3e3574237ce300f55c08b902c435f60ef11852ecfbd1201a20d00728be0628a4"
     },
     {
+      "path": ".github/workflows/release-assets.yml",
+      "size": 1322,
+      "sha256": "d69a2262fbb4edbc5286310742a1805d84419a14ca092e43fb58a1b27b54ffb8"
+    },
+    {
       "path": "service/.gitignore",
       "size": 5,
       "sha256": "aaccb1a00557171b31d00a99a6a2666856e417964732490685cdcba9f02de491"
     },
     {
       "path": "service/Makefile",
-      "size": 2683,
-      "sha256": "1fb12622a44d482a36d8c6df0f85ad064142ab69980936a3f03b1f6c40af2389"
+      "size": 3370,
+      "sha256": "6f26321ddb6fa223e44d5cdf0d03ba2627897d7ae6513ae9d95ea6ee105353ab"
     },
     {
       "path": "service/com.brain.window-tracker.plist.example",
@@ -170,8 +175,8 @@
     },
     {
       "path": "service/window_tracker.py",
-      "size": 44034,
-      "sha256": "c1cafe46cc76b1a20e32750d92e9c667b6dbc121ad9d03803a495592a88bdb80"
+      "size": 45058,
+      "sha256": "0105f72c40bdba8087db080ba2c1f0cb2e9f4820271f33f4fbc8ff27f1cd4779"
     }
   ]
 }

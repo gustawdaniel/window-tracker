@@ -1,0 +1,40 @@
+name: Release assets
+
+# mac_window_helper (Swift: aktywna aplikacja i tytuł okna) jako binarka uniwersalna
+# arm64+x86_64, dołączana do każdego wydania. Klient nie musi mieć swiftc/Xcode.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag wydania, do którego dołączyć pliki"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  macos-helper:
+    runs-on: macos-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for arch in arm64 x86_64; do
+            swiftc -O -target "${arch}-apple-macos12" service/mac_window_helper.swift -o "dist/helper-${arch}"
+          done
+          lipo -create dist/helper-arm64 dist/helper-x86_64 -output dist/mac_window_helper-darwin-universal
+          rm dist/helper-*
+          codesign --force --sign - dist/mac_window_helper-darwin-universal
+          lipo -info dist/mac_window_helper-darwin-universal
+          cp service/window_tracker.py dist/
+          (cd dist && shasum -a 256 * > SHA256SUMS)
+      - name: Upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/* --clobber

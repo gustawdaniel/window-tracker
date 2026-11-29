@@ -155,22 +155,37 @@ def get_all_descendant_pids(pid: int, depth: int = 3) -> list[int]:
 # ---------- Ekstrakcja precyzyjnych metadanych (plik / strona / katalog / projekt) ----------
 LOCKSCREEN_APPS = {"loginwindow", "hyprlock", "swaylock", "gtklock", "i3lock", "screensaverengine", "lockscreen"}
 
-REPO_TO_PROJECT = {
-    "fancy-cat": "tactile",
-    "libvaxis-tactile": "tactile",
-    "tactile": "tactile",
-    "ghostty": "tactile",
-    "google-api-key-demo-app": "google-api-key",
-    "google-api-key-hack": "google-api-key",
-    "google-api-key-push": "google-api-key",
-    "open_cash_manager": "open-cash-manager",
-    "landing_hajduk": "hajduk",
-    "hajduk": "hajduk",
-    "my-arch-i3-config": "dotfiles",
-    "dotfiles": "dotfiles",
-    "thesis": "master-thesis",
-    "tpc-reco": "master-thesis",
-}
+def _load_repo_to_project() -> dict:
+    """Aliasy repo → projekt z pliku stacji (dane instalacji, nie kodu).
+
+    ~/.config/brain/repo-projects.json, np. {"landing_page": "strona", "infra-old": "infra"}.
+    Brak pliku = nazwa repo jest nazwą projektu.
+    """
+    path = Path(os.environ.get("BRAIN_REPO_PROJECTS", Path.home() / ".config" / "brain" / "repo-projects.json"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return {str(k).lower(): str(v) for k, v in data.items()}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+REPO_TO_PROJECT = _load_repo_to_project()
+
+
+def _load_project_keywords() -> list:
+    """Reguły „słowo w tytule/ścieżce → projekt” z pliku stacji, sprawdzane po kolei.
+
+    ~/.config/brain/project-keywords.json, np. [["sklep", ["shopify", "koszyk"]], ["faktury", ["ksef"]]].
+    """
+    path = Path(os.environ.get("BRAIN_PROJECT_KEYWORDS", Path.home() / ".config" / "brain" / "project-keywords.json"))
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        return [(str(p), [str(k).lower() for k in kws]) for p, kws in data]
+    except (OSError, ValueError, TypeError):
+        return []
+
+
+PROJECT_KEYWORDS = _load_project_keywords()
 
 
 def extract_project_from_path_or_text(text: str) -> str:
@@ -182,13 +197,11 @@ def extract_project_from_path_or_text(text: str) -> str:
         repo = m_pro.group(1).strip()
         return REPO_TO_PROJECT.get(repo.lower(), repo.lower())
 
-    # 2. Ścieżki ~/stud/<code>, /Users/<user>/stud/<code>, /home/<user>/stud/<code>
+    # 2. Ścieżki studiów: /Users/<user>/stud/<code>, /home/<user>/stud/<code>
     m_stud = re.search(r'(?:~|/Users/[a-zA-Z0-9_.-]+|/home/[a-zA-Z0-9_.-]+|\.\.\.|…)/(?:stud|s)/([a-zA-Z0-9_.-]+)', text)
     if m_stud:
         code = m_stud.group(1).strip().lower()
-        if code in ("thesis", "tpc-reco", "tpcreco"):
-            return "master-thesis"
-        return f"studies/{code}"
+        return REPO_TO_PROJECT.get(code, f"studies/{code}")
 
     # 3. Ścieżki ~/learn/<topic>, /Users/<user>/learn/<topic>, /home/<user>/learn/<topic>
     m_learn = re.search(r'(?:~|/Users/[a-zA-Z0-9_.-]+|/home/[a-zA-Z0-9_.-]+|\.\.\.|…)/learn/([a-zA-Z0-9_.-]+)', text)
@@ -197,34 +210,9 @@ def extract_project_from_path_or_text(text: str) -> str:
         return f"learning/{topic}"
 
     t_low = text.lower()
-    if any(k in t_low for k in ("tactile", "fancy-cat", "trackpad-logger", "pressure pilot")):
-        return "tactile"
-    if any(k in t_low for k in ("openinvoice", "invoice_invoice", "gustawdaniel/invoice", "ksef", "urzadskarbowy", "podatki", "login.mf.gov.pl")):
-        return "invoice"
-    if "open_cash_manager" in t_low or "open-cash-manager" in t_low:
-        return "open-cash-manager"
-    if any(k in t_low for k in ("aqmmbs", "many-body")):
-        return "studies/aqmmbs"
-    if "spns" in t_low or "stochastyczn" in t_low:
-        return "studies/spns"
-    if any(k in t_low for k in ("symulacje komputerowe", "/csp")):
-        return "studies/csp"
-    if "fpga" in t_low:
-        return "studies/fpga"
-    if any(k in t_low for k in ("materiałów kursu", "usos", "dziekanat", "krajewsk")):
-        return "studies"
-    if any(k in t_low for k in ("tpcreco", "tpc-reco", "warsawtpc", "kalinowski", "magisterk")):
-        return "master-thesis"
-    if any(k in t_low for k in ("ai-usagebar", "noctalia", "brain os", "gtd-engine", "window-tracker", "key-logger", "signoz", "beszel", "dozzle")):
-        return "brain"
-    if any(k in t_low for k in ("sketchybar", "yabai", "skhd", "karabiner")):
-        return "dotfiles"
-    if "hajduk" in t_low:
-        return "hajduk"
-    if "well-done" in t_low or "welldone" in t_low:
-        return "well-done"
-    if "net-pocket" in t_low or "netpocket" in t_low:
-        return "net-pocket"
+    for project, keywords in PROJECT_KEYWORDS:
+        if any(k in t_low for k in keywords):
+            return project
     return ""
 
 
@@ -647,10 +635,17 @@ class DarwinPlatformProvider(BasePlatformProvider):
     scope_name = "macos-window-tracker"
 
     def __init__(self):
-        self.helper_bin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bin", "mac_window_helper")
+        # Instalator klienta kładzie pomocnika obok skryptu (~/.local/bin), Makefile w repo — w bin/.
+        here = os.path.dirname(os.path.abspath(__file__))
+        candidates = [os.path.join(here, "mac_window_helper"), os.path.join(here, "bin", "mac_window_helper")]
+        self.helper_bin = next((p for p in candidates if os.access(p, os.X_OK)), None)
+        if not self.helper_bin:
+            print("UWAGA: brak mac_window_helper — zbieram tylko nazwy aplikacji (lsappinfo), bez tytułów okien.",
+                  file=sys.stderr, flush=True)
         self.idle_timeout_sec = 90.0
         self.last_idle_sec = 0.0
         self.active_polls = 0
+        self.warned_no_window = False
 
     def _get_macos_idle_sec(self) -> float:
         try:
@@ -679,7 +674,7 @@ class DarwinPlatformProvider(BasePlatformProvider):
         return (0, 0, 0, 0)
 
     def _query_swift_helper(self) -> dict | None:
-        if os.path.isfile(self.helper_bin) and os.access(self.helper_bin, os.X_OK):
+        if self.helper_bin:
             try:
                 raw = subprocess.check_output([self.helper_bin], timeout=0.8)
                 data = json.loads(raw.decode("utf-8", errors="ignore"))
@@ -708,25 +703,48 @@ class DarwinPlatformProvider(BasePlatformProvider):
             pass
         return None
 
-    def _query_applescript_fallback(self) -> dict:
-        idle_sec = self._get_macos_idle_sec()
-        yb = self._query_yabai()
-        if yb:
-            yb["idle_sec"] = idle_sec
-            return yb
-        return {
-            "app": "Desktop",
-            "title": "Pulpit",
-            "pid": 0,
-            "workspace": "mac",
-            "monitor": 0,
-            "idle_sec": idle_sec
-        }
+    def _query_lsappinfo(self) -> dict | None:
+        # Nazwa aktywnej aplikacji z systemowego lsappinfo — bez żadnych zgód macOS, ale bez tytułu okna.
+        try:
+            asn = subprocess.check_output(["lsappinfo", "front"], stderr=subprocess.DEVNULL, timeout=0.5)
+            asn = asn.decode("utf-8", errors="ignore").strip()
+            if not asn:
+                return None
+            raw = subprocess.check_output(
+                ["lsappinfo", "info", "-only", "name", "-only", "pid", asn],
+                stderr=subprocess.DEVNULL,
+                timeout=0.5
+            ).decode("utf-8", errors="ignore")
+            fields = dict(re.findall(r'"(\w+)"\s*=\s*"?([^"\n]*)"?', raw))
+            if not fields.get("LSDisplayName"):
+                return None
+            return {
+                "app": fields["LSDisplayName"],
+                "title": "",
+                "pid": int(fields.get("pid") or 0),
+                "workspace": "mac",
+                "monitor": 0,
+            }
+        except Exception:
+            return None
+
+    def _query_fallback(self) -> dict | None:
+        data = self._query_yabai() or self._query_lsappinfo()
+        if data:
+            data["idle_sec"] = self._get_macos_idle_sec()
+        return data
 
     def get_active_window(self) -> dict | None:
         data = self._query_swift_helper()
         if not data:
-            data = self._query_applescript_fallback()
+            data = self._query_fallback()
+        if not data:
+            # Wcześniej zapisywaliśmy tu „Pulpit” — dane wyglądały na zebrane, a nie były.
+            if not self.warned_no_window:
+                print("BŁĄD: nie umiem odczytać aktywnej aplikacji (pomocnik, yabai i lsappinfo zawiodły).",
+                      file=sys.stderr, flush=True)
+                self.warned_no_window = True
+            return None
         elif not data.get("title"):
             yb = self._query_yabai()
             if yb and yb.get("title"):

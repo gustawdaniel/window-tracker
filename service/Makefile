@@ -2,11 +2,17 @@ UNAME_S := $(shell uname -s)
 PYTHON ?= $(shell which python3)
 CUR_DIR := $(shell pwd)
 HOST := $(shell hostname -s)
+# Dokąd wysyłać telemetrię. Na stacji z lokalnym kolektorem zostaw domyślną,
+# w instalacji Brain OS podaj adres serwera:
+#   make install OTLP=http://<serwer>:4318/v1/logs
+OTLP ?= http://127.0.0.1:4318/v1/logs
 
 ifeq ($(UNAME_S),Darwin)
 # ---------------- macOS (launchd) ----------------
-PLIST_NAME = com.daniel.window-tracker
-PLIST_FILE = $(PLIST_NAME).plist
+PLIST_NAME = com.brain.window-tracker
+# Szablon w repo ma sufiks .example — bez tego `make install` nie miał czego czytać.
+PLIST_FILE = $(PLIST_NAME).plist.example
+PLIST_DEST = $(PLIST_NAME).plist
 LAUNCH_AGENTS_DIR = $(HOME)/Library/LaunchAgents
 DATA_DIR = $(HOME)/.local/share/window-tracker
 HELPER_BIN = bin/mac_window_helper
@@ -31,16 +37,17 @@ install: build
 	     -e "s|__SCRIPT__|$(CUR_DIR)/window_tracker.py|g" \
 	     -e "s|__DATA_DIR__|$(DATA_DIR)|g" \
 	     -e "s|__HOST__|$(HOST)|g" \
-	     $(PLIST_FILE) > $(LAUNCH_AGENTS_DIR)/$(PLIST_FILE)
-	@-launchctl unload $(LAUNCH_AGENTS_DIR)/$(PLIST_FILE) 2>/dev/null || true
-	@launchctl load -w $(LAUNCH_AGENTS_DIR)/$(PLIST_FILE)
+	     -e "s|http://localhost:4318/v1/logs|$(OTLP)|g" \
+	     $(PLIST_FILE) > $(LAUNCH_AGENTS_DIR)/$(PLIST_DEST)
+	@-launchctl unload $(LAUNCH_AGENTS_DIR)/$(PLIST_DEST) 2>/dev/null || true
+	@launchctl load -w $(LAUNCH_AGENTS_DIR)/$(PLIST_DEST)
 	@echo "==> window-tracker installed and started under launchd ($(PLIST_NAME))."
 
 start:
-	@launchctl load -w $(LAUNCH_AGENTS_DIR)/$(PLIST_FILE)
+	@launchctl load -w $(LAUNCH_AGENTS_DIR)/$(PLIST_DEST)
 
 stop:
-	@-launchctl unload $(LAUNCH_AGENTS_DIR)/$(PLIST_FILE) 2>/dev/null || true
+	@-launchctl unload $(LAUNCH_AGENTS_DIR)/$(PLIST_DEST) 2>/dev/null || true
 
 restart: stop start
 
@@ -69,8 +76,11 @@ build:
 	@echo "Linux build: no compilation required."
 
 install:
-	mkdir -p $(USER_SYSTEMD_DIR)
-	cp $(SERVICE_FILE) $(USER_SYSTEMD_DIR)/$(SERVICE_FILE)
+	mkdir -p $(USER_SYSTEMD_DIR) $(HOME)/.local/bin
+	# Unit startuje %h/.local/bin/window_tracker.py — bez tego kopiowania usługa
+	# wstawała i od razu padała (ExecStart nie istnieje).
+	install -m 0755 $(CUR_DIR)/window_tracker.py $(HOME)/.local/bin/window_tracker.py
+	sed "s|http://localhost:4318/v1/logs|$(OTLP)|" $(SERVICE_FILE) > $(USER_SYSTEMD_DIR)/$(SERVICE_FILE)
 	systemctl --user daemon-reload
 	systemctl --user enable --now $(SERVICE_FILE)
 	@echo "==> window-tracker installed and started under systemd --user."
