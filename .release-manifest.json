@@ -1,12 +1,12 @@
 {
   "target": "window-tracker",
   "repo": "gustawdaniel/window-tracker",
-  "monorepo_sha": "ec6ed2868ae21807a02cbfa4caf8e3050d6ae2cd",
-  "monorepo_tag": "v2026.11.15",
-  "monorepo_ref": "v2026.11.15",
-  "timestamp": "2026-11-29T09:10:24.483101+00:00",
+  "monorepo_sha": "6cf7f7bc15df7f582d9591c08100f84c4e964989",
+  "monorepo_tag": "v2026.12.2",
+  "monorepo_ref": "v2026.12.2",
+  "timestamp": "2026-12-01T12:23:15.584133+00:00",
   "files_count": 34,
-  "total_size_bytes": 189755,
+  "total_size_bytes": 206858,
   "files": [
     {
       "path": "CONTRIBUTING.md",
@@ -80,8 +80,8 @@
     },
     {
       "path": "svelte-dashboard/pnpm-lock.yaml",
-      "size": 38694,
-      "sha256": "7a13fcdfe69abd61db17b5680776c54143a383aee26a67313c47a82adab7a1dc"
+      "size": 53798,
+      "sha256": "f3ef56f1071e2ea44b58a92883522299aae2c042a4dc0820b6543dfa873921ea"
     },
     {
       "path": "svelte-dashboard/svelte.config.js",
@@ -105,8 +105,8 @@
     },
     {
       "path": "svelte-dashboard/src/lib/backend.js",
-      "size": 11945,
-      "sha256": "f9b905c958ba23cf445d449f133a2699372931cc6417e6abe50eabf74fa844cf"
+      "size": 12691,
+      "sha256": "d66743a781d776affdf3f8d57e681318d71f85a2aee0f3ad1ec4d7b1c9f3fae3"
     },
     {
       "path": "svelte-dashboard/src/routes/+layout.svelte",
@@ -125,8 +125,8 @@
     },
     {
       "path": "svelte-dashboard/src/routes/api/history/+server.js",
-      "size": 2134,
-      "sha256": "5d66a56ad89514d8094faafe4e1368cf9366013d05e7581b6b0bf1a182d6938f"
+      "size": 1924,
+      "sha256": "11f28aba3ccff009b6d84d8502dfa9a50f424ad41d1191de57d56bc56dfd82c1"
     },
     {
       "path": "svelte-dashboard/src/routes/api/active/+server.js",
@@ -175,8 +175,8 @@
     },
     {
       "path": "service/window_tracker.py",
-      "size": 45058,
-      "sha256": "0105f72c40bdba8087db080ba2c1f0cb2e9f4820271f33f4fbc8ff27f1cd4779"
+      "size": 46521,
+      "sha256": "28878defd910f4f186153200326e0cbb5598a002b00fe2a3d256e84107db660e"
     }
   ]
 }

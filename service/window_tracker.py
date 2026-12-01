@@ -33,6 +33,28 @@ try:
 except ImportError:
     evdev = None
 
+# ---------- Auto-load configuration ----------
+def _load_env_file():
+    for candidate in [
+        Path.home() / ".config" / "hyperself" / "env",
+        Path.home() / ".config" / "brain" / "env",
+    ]:
+        if candidate.exists():
+            try:
+                with open(candidate, "r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line and not line.startswith("#") and "=" in line:
+                            k, v = line.split("=", 1)
+                            k = k.strip()
+                            v = v.strip().strip("'\"")
+                            if k not in os.environ:
+                                os.environ[k] = v
+            except Exception:
+                pass
+
+_load_env_file()
+
 # ---------- Konfiguracja ----------
 HOSTNAME = os.getenv("HOST_NAME", socket.gethostname().split(".")[0])
 OTLP_ENDPOINT = os.getenv("OTLP_LOGS_URL", "http://127.0.0.1:4318/v1/logs")
@@ -172,17 +194,21 @@ def _load_repo_to_project() -> dict:
 REPO_TO_PROJECT = _load_repo_to_project()
 
 
-def _load_project_keywords() -> list:
-    """Reguły „słowo w tytule/ścieżce → projekt” z pliku stacji, sprawdzane po kolei.
-
-    ~/.config/brain/project-keywords.json, np. [["sklep", ["shopify", "koszyk"]], ["faktury", ["ksef"]]].
-    """
-    path = Path(os.environ.get("BRAIN_PROJECT_KEYWORDS", Path.home() / ".config" / "brain" / "project-keywords.json"))
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        return [(str(p), [str(k).lower() for k in kws]) for p, kws in data]
-    except (OSError, ValueError, TypeError):
-        return []
+def _load_project_keywords() -> list[tuple[str, list[str]]]:
+    """Reguły „słowo w tytule/ścieżce → projekt” z ~/.config/hyperself/project-keywords.json lub ~/.config/brain/project-keywords.json."""
+    env_override = os.environ.get("BRAIN_PROJECT_KEYWORDS")
+    candidates = [Path(env_override)] if env_override else [
+        Path.home() / ".config" / "hyperself" / "project-keywords.json",
+        Path.home() / ".config" / "brain" / "project-keywords.json",
+    ]
+    for path in candidates:
+        try:
+            if path.exists():
+                data = json.loads(path.read_text(encoding="utf-8"))
+                return [(str(p), [str(k).lower() for k in kws]) for p, kws in data]
+        except (OSError, ValueError, TypeError):
+            continue
+    return []
 
 
 PROJECT_KEYWORDS = _load_project_keywords()
@@ -191,6 +217,9 @@ PROJECT_KEYWORDS = _load_project_keywords()
 def extract_project_from_path_or_text(text: str) -> str:
     if not text:
         return ""
+    # Czyszczenie symboli agentów/statusów z tytułu terminala (np. ✳, ◐, ◑, 🪿, π - )
+    clean_text = re.sub(r'^[✳◐◑🪿π\s\-]+', '', text).strip()
+
     # 1. Ścieżki ~/pro/<repo>, /Users/<user>/pro/<repo>, /home/<user>/pro/<repo>
     m_pro = re.search(r'(?:~|/Users/[a-zA-Z0-9_.-]+|/home/[a-zA-Z0-9_.-]+|\.\.\.|…)/(?:pro|p)/([a-zA-Z0-9_.-]+)', text)
     if m_pro:
@@ -209,7 +238,8 @@ def extract_project_from_path_or_text(text: str) -> str:
         topic = m_learn.group(1).strip().lower()
         return f"learning/{topic}"
 
-    t_low = text.lower()
+    # 4. Konteksty tematów/agentów ze zdefiniowanego pliku stacji (~/.config/hyperself/project-keywords.json)
+    t_low = (clean_text or text).lower()
     for project, keywords in PROJECT_KEYWORDS:
         if any(k in t_low for k in keywords):
             return project
@@ -637,7 +667,12 @@ class DarwinPlatformProvider(BasePlatformProvider):
     def __init__(self):
         # Instalator klienta kładzie pomocnika obok skryptu (~/.local/bin), Makefile w repo — w bin/.
         here = os.path.dirname(os.path.abspath(__file__))
-        candidates = [os.path.join(here, "mac_window_helper"), os.path.join(here, "bin", "mac_window_helper")]
+        candidates = [
+            os.path.join(here, "mac_window_helper"),
+            os.path.join(here, "bin", "mac_window_helper"),
+            "/opt/homebrew/opt/window-tracker/bin/mac_window_helper",
+            "/opt/homebrew/bin/mac_window_helper",
+        ]
         self.helper_bin = next((p for p in candidates if os.access(p, os.X_OK)), None)
         if not self.helper_bin:
             print("UWAGA: brak mac_window_helper — zbieram tylko nazwy aplikacji (lsappinfo), bez tytułów okien.",

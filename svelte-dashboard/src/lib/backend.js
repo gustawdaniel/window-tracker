@@ -228,20 +228,42 @@ export async function getAggregatedStats(range = 'today') {
 	return null;
 }
 
-let historyCache = { timestamp: 0, limit: 0, data: null };
+let historyCache = { timestamp: 0, key: '', data: null };
 const HISTORY_CACHE_TTL_MS = 3_000; // 3s cache chroni bazę przed równoległym pollingiem wielu kart
 
 let activeCache = { timestamp: 0, data: null };
 const ACTIVE_CACHE_TTL_MS = 2_000; // 2s cache
 
+function cleanSql(str) {
+	return (str || '').replace(/'/g, "\\'");
+}
+
 /**
  * Pobierz ostatnie wpisy historii okien wraz z metadanymi pliku/strony.
- * @param {number} limit
+ * @param {number | { limit?: number, search?: string, app?: string }} options
  */
-export async function getRecentHistory(limit = 100) {
+export async function getRecentHistory(options = 100) {
+	const limit = typeof options === 'number' ? options : (options.limit || 100);
+	const search = typeof options === 'object' ? (options.search || '').trim().toLowerCase() : '';
+	const app = typeof options === 'object' ? (options.app || '').trim() : '';
+
 	if (BACKEND === 'clickhouse') {
-		if (historyCache.data && historyCache.limit === limit && (Date.now() - historyCache.timestamp < HISTORY_CACHE_TTL_MS)) {
+		const cacheKey = `${limit}_${search}_${app}`;
+		if (historyCache.data && historyCache.key === cacheKey && (Date.now() - historyCache.timestamp < HISTORY_CACHE_TTL_MS)) {
 			return historyCache.data;
+		}
+
+		let whereClauses = [
+			'duration_ms > 0',
+			"ts > now() - INTERVAL 24 HOUR"
+		];
+
+		if (app) {
+			whereClauses.push(`app_class = '${cleanSql(app)}'`);
+		}
+		if (search) {
+			const s = cleanSql(search);
+			whereClauses.push(`(lower(window_title) LIKE '%${s}%' OR lower(app_class) LIKE '%${s}%' OR lower(entity) LIKE '%${s}%')`);
 		}
 
 		const rows = await clickhouseQuery(`
@@ -263,8 +285,7 @@ export async function getRecentHistory(limit = 100) {
 				is_idle,
 				host
 			FROM ${CH_DB}.window_intervals
-			WHERE duration_ms > 0
-			  AND ts > now() - INTERVAL 24 HOUR
+			WHERE ${whereClauses.join(' AND ')}
 			ORDER BY ts DESC
 			LIMIT ${limit}
 		`);
@@ -290,7 +311,7 @@ export async function getRecentHistory(limit = 100) {
 			host: r.host
 		}));
 
-		historyCache = { timestamp: Date.now(), limit, data };
+		historyCache = { timestamp: Date.now(), key: cacheKey, data };
 		return data;
 	}
 

@@ -7,16 +7,7 @@ export async function GET({ url }) {
 
 	if (BACKEND === 'clickhouse') {
 		try {
-			let history = await getRecentHistory(limit);
-			if (search) {
-				const q = search.toLowerCase();
-				history = history.filter(h =>
-					h.window_title.toLowerCase().includes(q) || h.app_class.toLowerCase().includes(q)
-				);
-			}
-			if (app) {
-				history = history.filter(h => h.app_class === app);
-			}
+			const history = await getRecentHistory({ limit, search, app });
 			return new Response(JSON.stringify(history), {
 				headers: { 'Content-Type': 'application/json' }
 			});
@@ -40,8 +31,8 @@ export async function GET({ url }) {
 		let params = [];
 
 		if (search) {
-			conditions.push('(window_title LIKE ? OR app_class LIKE ?)');
-			params.push(`%${search}%`, `%${search}%`);
+			conditions.push('(window_title LIKE ? OR app_class LIKE ? OR entity LIKE ?)');
+			params.push(`%${search}%`, `%${search}%`, `%${search}%`);
 		}
 		if (app) {
 			conditions.push('app_class = ?');
