@@ -1,12 +1,12 @@
 {
   "target": "window-tracker",
   "repo": "gustawdaniel/window-tracker",
-  "monorepo_sha": "6cf7f7bc15df7f582d9591c08100f84c4e964989",
-  "monorepo_tag": "v2026.12.2",
-  "monorepo_ref": "v2026.12.2",
-  "timestamp": "2026-12-01T12:23:15.584133+00:00",
-  "files_count": 34,
-  "total_size_bytes": 206858,
+  "monorepo_sha": "4adebeffd53d34d47293b33fc9365ea361a768a2",
+  "monorepo_tag": null,
+  "monorepo_ref": "HEAD",
+  "timestamp": "2026-12-27T12:39:17.308489+00:00",
+  "files_count": 35,
+  "total_size_bytes": 210949,
   "files": [
     {
       "path": "CONTRIBUTING.md",
@@ -65,8 +65,8 @@
     },
     {
       "path": "svelte-dashboard/Dockerfile",
-      "size": 1344,
-      "sha256": "ff2a98b28a23be082fa1509da618bf11cb66ec29ad0b87db7979308bee8e16d3"
+      "size": 2041,
+      "sha256": "0644e9ea77255097c7484cf51566ccb93e2ad4ae2fd7ab4522b8197a1338705e"
     },
     {
       "path": "svelte-dashboard/jsconfig.json",
@@ -75,8 +75,8 @@
     },
     {
       "path": "svelte-dashboard/package.json",
-      "size": 1016,
-      "sha256": "1035c4687c1433887b36c07a136995b103fa1f4f75eb7c753a39d0d96e02743d"
+      "size": 1051,
+      "sha256": "a1eedd4f48706c55a808e51551e8a418efd80aecf9e5348cebd377335129dd0e"
     },
     {
       "path": "svelte-dashboard/pnpm-lock.yaml",
@@ -102,6 +102,11 @@
       "path": "svelte-dashboard/src/app.html",
       "size": 446,
       "sha256": "acf7bf913d836c2f4afc716c8ba75ef604ece301d8ba9a8b362f78461c237307"
+    },
+    {
+      "path": "svelte-dashboard/src/hooks.server.js",
+      "size": 2234,
+      "sha256": "c21565a985768b1e2e54e7e81f4e3f544f61b917c833aa5cb71660bc8a9fb9e7"
     },
     {
       "path": "svelte-dashboard/src/lib/backend.js",
@@ -175,8 +180,8 @@
     },
     {
       "path": "service/window_tracker.py",
-      "size": 46521,
-      "sha256": "28878defd910f4f186153200326e0cbb5598a002b00fe2a3d256e84107db660e"
+      "size": 47646,
+      "sha256": "6efe29e0bf7bcdf2ab5298807f0edd06716830886a129c7496637b695ccb64c5"
     }
   ]
 }

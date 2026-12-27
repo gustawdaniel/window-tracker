@@ -461,6 +461,17 @@ def parse_window_meta(app_class: str, title: str, pid: int = None) -> dict:
 # PLATFORM PROVIDERS (Linux Hyprland vs macOS Darwin)
 # ==============================================================================
 
+_warned_at: dict[str, float] = {}
+
+
+def warn_throttled(text: str) -> None:
+    """Ten sam komunikat (np. brak sieci) najwyżej raz na 10 minut, żeby log nie puchł."""
+    now = time.monotonic()
+    if now - _warned_at.get(text, -600.0) >= 600:
+        _warned_at[text] = now
+        print(f"{time.strftime('%F %T')} {text}", file=sys.stderr, flush=True)
+
+
 class BasePlatformProvider:
     scope_name = "window-tracker"
 
@@ -501,7 +512,7 @@ class LinuxHyprlandProvider(BasePlatformProvider):
             try:
                 d = evdev.InputDevice(p)
                 name = d.name.lower()
-                if any(k in name for k in ('mouse', 'touchpad', 'keyboard', 'kbrd', 'n-key')):
+                if any(k in name for k in ('mouse', 'touchpad', 'trackpad', 'keyboard', 'kbrd', 'n-key')):
                     devs.append(d)
             except Exception:
                 pass
@@ -530,6 +541,13 @@ class LinuxHyprlandProvider(BasePlatformProvider):
                                         self.moves += 1
                                     elif ev.code in (evdev.ecodes.REL_WHEEL, evdev.ecodes.REL_HWHEEL):
                                         self.scrolls += 1
+                            elif ev.type == evdev.ecodes.EV_ABS:
+                                # gładzik wysyła pozycje bezwzględne, nie EV_REL: bez tego samo
+                                # przewijanie dwoma palcami wyglądało jak bezczynność (AFK)
+                                with self.lock:
+                                    self.last_activity_ts = now
+                                    if ev.code == evdev.ecodes.ABS_X:
+                                        self.moves += 1
                             elif ev.type == evdev.ecodes.EV_KEY:
                                 with self.lock:
                                     self.last_activity_ts = now
@@ -540,7 +558,8 @@ class LinuxHyprlandProvider(BasePlatformProvider):
                                     ):
                                         if ev.value == 1:
                                             self.clicks += 1
-                                    else:
+                                    elif not evdev.ecodes.BTN_MISC <= ev.code < evdev.ecodes.KEY_OK:
+                                        # BTN_TOOL_FINGER itp. z gładzika to nie klawisze
                                         if ev.value == 1:
                                             self.keys += 1
             except Exception:
@@ -680,7 +699,7 @@ class DarwinPlatformProvider(BasePlatformProvider):
         self.idle_timeout_sec = 90.0
         self.last_idle_sec = 0.0
         self.active_polls = 0
-        self.warned_no_window = False
+        self.failed_reads = 0
 
     def _get_macos_idle_sec(self) -> float:
         try:
@@ -775,12 +794,14 @@ class DarwinPlatformProvider(BasePlatformProvider):
             data = self._query_fallback()
         if not data:
             # Wcześniej zapisywaliśmy tu „Pulpit” — dane wyglądały na zebrane, a nie były.
-            if not self.warned_no_window:
+            # Pojedynczy nieudany odczyt zdarza się przy starcie i restarcie, alarm dopiero po 5 z rzędu.
+            self.failed_reads += 1
+            if self.failed_reads == 5:
                 print("BŁĄD: nie umiem odczytać aktywnej aplikacji (pomocnik, yabai i lsappinfo zawiodły).",
                       file=sys.stderr, flush=True)
-                self.warned_no_window = True
             return None
-        elif not data.get("title"):
+        self.failed_reads = 0
+        if not data.get("title"):
             yb = self._query_yabai()
             if yb and yb.get("title"):
                 data["title"] = yb["title"]
@@ -926,7 +947,7 @@ def sync_git_commits(conn):
                     )
                     conn.commit()
         except Exception as e:
-            sys.stderr.write(f"[WARN] Git commit OTel sync error: {e}\n")
+            warn_throttled(f"[WARN] Git commit OTel sync error: {e}")
             break
 
 
@@ -1030,7 +1051,7 @@ def sync_worker():
                             conn.commit()
                 except Exception as net_err:
                     # Brak sieci / offline — dane są bezpieczne w SQLite WAL
-                    sys.stderr.write(f"[WARN] OTel forwarder offline/network error: {net_err}\n")
+                    warn_throttled(f"[WARN] OTel forwarder offline/network error: {net_err}")
 
         except Exception as e:
             sys.stderr.write(f"[ERROR] Sync worker critical error: {e}\n")

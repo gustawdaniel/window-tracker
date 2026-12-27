@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 # Multi-stage build — SvelteKit z adapter-node dla ClickHouse (bez SQLite)
 
-FROM node:26-alpine AS base
+FROM node:26.15.1-alpine AS base
 
 # ===== deps =====
 FROM base AS deps
@@ -26,7 +26,7 @@ ENV NODE_ENV=production
 RUN npm run build
 
 # ===== runner =====
-FROM node:26-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 WORKDIR /app
 
 # Skopiuj zbudowaną aplikację i node_modules
@@ -36,11 +36,22 @@ COPY --from=builder /app/node_modules ./node_modules
 
 # Konfiguracja
 ENV WINDOW_TRACKER_BACKEND=clickhouse
-ENV CLICKHOUSE_URL=http://signoz-telemetrystore-clickhouse-0-0:8123
-ENV CLICKHOUSE_DB=signoz_logs
+# CLICKHOUSE_URL / CLICKHOUSE_USER / CLICKHOUSE_PASSWORD podaje compose instancji apps
+# (infra/instances/apps) — w obrazie nie ma adresu ani konta.
+ENV CLICKHOUSE_DB=brain_events
 ENV PORT=3003
 ENV HOST=0.0.0.0
 
 EXPOSE 3003
 
+# Healthcheck: strona startowa (base /tracker), dane dociąga przeglądarka.
+# busybox wget z obrazu alpine; PORT bierzemy z env, bo compose go nadpisuje.
+# Ukośnik na końcu: bez niego SvelteKit odpowiada 308 → /tracker/. busybox wget
+# idzie za przekierowaniem i tu trafia na 200, ale healthcheck ma mierzyć tę trasę.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD wget -q --spider "http://127.0.0.1:${PORT}/tracker/" || exit 1
 CMD ["node", "build"]
+
+# Wersja kodu w zgłoszeniach Bugsinka (SHA commita z CI); lokalny build = unknown.
+ARG GIT_SHA=unknown
+ENV SENTRY_RELEASE=${GIT_SHA}
